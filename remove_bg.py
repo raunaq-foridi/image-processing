@@ -94,8 +94,23 @@ def remove_background_gif(input_path,output_path,tolerance=30,radius=1):
         distance = np.sqrt(np.sum( (pixels[:,:,:3]-background)**2,axis=2))
 
         candidates = distance<=tolerance
-        #8-connectivity for now
-        labels,count= sp.ndimage.label(candidates, structure=np.ones((5,5)))
+
+        #Morphological Closing: Dilate and erode the image to emulate
+        #more tolerant connectivity
+
+        if radius > 0:
+            structure = np.ones((diameter,diameter))
+
+            connected_candidates = sp.ndimage.binary_closing(
+                candidates,
+                structure= np.ones((diameter,diameter)),
+                border_value=1
+            )
+        else:
+            connected_candidates = candidates
+
+
+        labels,count= sp.ndimage.label(connected_candidates, structure=np.ones((3,3)))
 
         boundary_labels= np.unique(np.concatenate([
             labels[0,:],
@@ -108,6 +123,7 @@ def remove_background_gif(input_path,output_path,tolerance=30,radius=1):
 
         #Label = 0 means non-candidate for the background in the first place
         background_mask &= (labels != 0)
+        background_mask &= candidates
 
         #Apply transparency
         rgba = np.array(frame.convert("RGBA"))
